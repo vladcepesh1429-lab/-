@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Меню для двоих</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; }
+    h1 { text-align: center; }
+    .tabs { display: flex; justify-content: space-around; margin-bottom: 20px; }
+    .tabs button { padding: 10px 20px; cursor: pointer; }
+    .dish { margin: 5px 0; cursor: pointer; }
+    .selected { background-color: #aaf0d1; }
+    input { margin-bottom: 10px; width: 100%; padding: 5px; }
+    #status { margin-top: 10px; color: green; }
+  </style>
+</head>
+<body>
+  <h1>Меню для двоих</h1>
+
+  <input id="familyCode" placeholder="Код семьи">
+  <input id="userName" placeholder="Ваше имя">
+  <button id="saveUser">Сохранить</button>
+
+  <div class="tabs">
+    <button data-tab="breakfast">Завтрак</button>
+    <button data-tab="lunch">Обед</button>
+    <button data-tab="dinner">Ужин</button>
+  </div>
+
+  <div id="menu"></div>
+  <div id="status"></div>
+
+  <!-- Firebase и работа с Firestore -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-analytics.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDq4A9YpwfuZd3--seS0IZwjQz_Gpt5yC8",
+      authDomain: "chef-list-e9937.firebaseapp.com",
+      projectId: "chef-list-e9937",
+      storageBucket: "chef-list-e9937.firebasestorage.app",
+      messagingSenderId: "614919865403",
+      appId: "1:614919865403:web:6ed9b9360703321743c81e",
+      measurementId: "G-8X11EKYN5V"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+    const db = getFirestore(app);
+
+    let currentTab = 'breakfast';
+    const menuData = {
+      breakfast: ["Омлет", "Блины", "Каша"],
+      lunch: ["Суп", "Салат", "Паста"],
+      dinner: ["Рыба", "Курица", "Овощи на гриле"]
+    };
+
+    const menuDiv = document.getElementById('menu');
+    const statusDiv = document.getElementById('status');
+    const familyCodeInput = document.getElementById('familyCode');
+    const userNameInput = document.getElementById('userName');
+    const saveUserBtn = document.getElementById('saveUser');
+
+    let familyCode = '';
+    let userName = '';
+
+    saveUserBtn.onclick = () => {
+      familyCode = familyCodeInput.value.trim();
+      userName = userNameInput.value.trim();
+      if(familyCode && userName) {
+        statusDiv.textContent = 'Готово! Теперь можно выбирать блюда.';
+        loadMenu();
+        listenMenu();
+      } else {
+        alert('Введите код семьи и ваше имя');
+      }
+    };
+
+    document.querySelectorAll('.tabs button').forEach(btn => {
+      btn.onclick = () => {
+        currentTab = btn.dataset.tab;
+        loadMenu();
+      };
+    });
+
+    function loadMenu() {
+      menuDiv.innerHTML = '';
+      if(!familyCode) return;
+      menuData[currentTab].forEach(dish => {
+        const div = document.createElement('div');
+        div.textContent = dish;
+        div.className = 'dish';
+        div.onclick = () => selectDish(dish);
+        menuDiv.appendChild(div);
+      });
+    }
+
+    async function selectDish(dish) {
+      if(!familyCode || !userName) return;
+      await setDoc(doc(db, familyCode, currentTab), { [userName]: dish }, { merge: true });
+    }
+
+    function listenMenu() {
+      if(!familyCode) return;
+      Object.keys(menuData).forEach(tab => {
+        const docRef = doc(db, familyCode, tab);
+        onSnapshot(docRef, (docSnap) => {
+          if(docSnap.exists()) {
+            updateMenuUI(tab, docSnap.data());
+          }
+        });
+      });
+    }
+
+    function updateMenuUI(tab, data) {
+      if(tab !== currentTab) return;
+      const dishes = document.querySelectorAll('.dish');
+      dishes.forEach(dishDiv => {
+        dishDiv.classList.remove('selected');
+for(const user in data) {
+          if(data[user] === dishDiv.textContent) dishDiv.classList.add('selected');
+        }
+      });
+    }
+  </script>
+</body>
+</html>
